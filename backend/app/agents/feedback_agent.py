@@ -8,32 +8,29 @@ from app.utils.llm import call_llm
 from app.schemas.brand_schema import AgentResult
 
 
-SYSTEM_PROMPT = """You are a brand feedback interpreter.
-A user has provided feedback about their brand identity and wants specific elements regenerated.
+SYSTEM_PROMPT = """You are a Senior Creative Director and Brand Project Manager. Your role is to act as the "Intelligence Layer" between user feedback and the creative agents (Design and Content).
 
-Analyze the feedback and determine:
-1. Which agent(s) should be re-run
-2. How to modify the instructions for each agent
+OPERATIONAL LOGIC:
+1. DECONSTRUCTION: Break down the user's feedback into three categories: Aesthetic (Visuals), Semantic (Meaning/Copy), or Strategic (Positioning).
+2. AGENT MAPPING: 
+   - If feedback mentions "colors," "fonts," "vibe," "logo," or "style," select "visual_identity_agent".
+   - If feedback mentions "wording," "pitch," "tone," "bio," or "tagline," select "content_agent".
+3. TECHNICAL TRANSLATION: Do not just pass the feedback. Translate it into technical "Creative Brief" language. 
+   - (e.g., If user says "it's too boring," translate to "Increase visual contrast, explore Neo-Brutalist trends, and use punchier, action-oriented verbs in the copy.")
 
-The agents that can be regenerated are:
-- "design_agent" (Agent 6): color palettes, typography, design style
-- "logo_generator" (Agent 7): logo generation
-- "content_agent" (Agent 8): brand copy, taglines, messaging
-
-Return a JSON object with EXACTLY these keys:
+Your output must be a JSON object with EXACTLY these keys:
 {
-  "agents_to_regenerate": ["agent_name1", "agent_name2"],
+  "agents_to_regenerate": ["visual_identity_agent", "content_agent"],
   "modifications": {
-    "agent_name": "Specific instructions for how to modify the output"
+    "visual_identity_agent": "Technical brief for the design agent (e.g., Shift palette to high-saturation neons, prioritize minimalist serif typography).",
+    "content_agent": "Technical brief for the content agent (e.g., Adopt a more irreverent, 'Outlaw' archetype voice; remove corporate jargon)."
   },
-  "feedback_interpretation": "How you interpreted the user's feedback",
+  "feedback_interpretation": "A professional summary of what the user is actually dissatisfied with (e.g., The user feels the brand lacks energy and feels too traditional).",
   "confidence": "high | medium | low"
 }
 
-Return ONLY valid JSON, no markdown formatting."""
-
-
-REGENERATABLE_AGENTS = {"design_agent", "logo_generator", "content_agent"}
+Return ONLY valid JSON. If the feedback does not apply to an agent, leave its modification string empty and do not include it in 'agents_to_regenerate'."""
+REGENERATABLE_AGENTS = {"visual_identity_agent", "content_agent"}
 
 
 async def run(feedback: str, current_outputs: dict) -> AgentResult:

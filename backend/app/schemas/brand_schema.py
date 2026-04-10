@@ -54,7 +54,7 @@ class RegenerateRequest(BaseModel):
     project_id: UUID
     agent_name: str = Field(
         ...,
-        description="Agent to regenerate: design_agent | logo_generator | content_agent",
+        description="Agent to regenerate: visual_identity_agent | content_agent",
     )
     feedback: str = Field(
         ..., min_length=3, max_length=1000, description="User feedback for regeneration"
@@ -81,6 +81,7 @@ class WorkflowState(BaseModel):
     competitor_analysis: Optional[dict[str, Any]] = None
     brand_strategy: Optional[dict[str, Any]] = None
     naming: Optional[dict[str, Any]] = None
+    visual_identity_agent: Optional[dict[str, Any]] = None
     design_agent: Optional[dict[str, Any]] = None
     logo_generator: Optional[dict[str, Any]] = None
     content_agent: Optional[dict[str, Any]] = None

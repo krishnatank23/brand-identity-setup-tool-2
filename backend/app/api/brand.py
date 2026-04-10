@@ -20,6 +20,7 @@ from app.workflows.brand_graph import (
     run_step,
     build_state_from_db,
     AGENT_SEQUENCE,
+    _next_step_from_progress,
 )
 
 router = APIRouter(prefix="/api/brand", tags=["Brand"])
@@ -68,19 +69,16 @@ async def run_next_step(project_id: UUID, db: AsyncSession = Depends(get_db)):
 
     current = project.current_step or 0
 
-    # Map step numbers: step 1 runs parallel (1+2), then jump to 3
-    step_map = [0, 1, 3, 4, 5, 6, 7, 8, 9]
-    if current >= len(step_map):
+    step = _next_step_from_progress(current)
+    if step is None:
         raise HTTPException(400, "All steps completed")
-
-    step = step_map[current]
     state = await build_state_from_db(db, project)
     state = await run_step(db, project, step, state)
     await db.commit()
 
     return {
         "step_completed": step,
-        "next_step": current + 1 if current + 1 < len(step_map) else None,
+        "next_step": None if project.status == "completed" else project.current_step,
         "status": project.status,
         "state": state.model_dump(),
     }

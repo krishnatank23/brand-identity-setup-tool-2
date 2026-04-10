@@ -6,7 +6,7 @@ import { runNextStep, runFullWorkflow, getProject, regenerate } from '../service
 
 const AGENT_ORDER = [
   'idea_discovery', 'market_research', 'competitor_analysis', 'brand_strategy', 'naming',
-  'design_agent', 'logo_generator', 'content_agent', 'guidelines_agent', 'export_agent',
+  'visual_identity_agent', 'content_agent', 'guidelines_agent', 'export_agent',
 ];
 
 const STEP_LABELS = {
@@ -15,8 +15,7 @@ const STEP_LABELS = {
   competitor_analysis: { icon: '🔍', label: 'Competitor Analysis', color: 'from-pink-500 to-pink-600' },
   brand_strategy: { icon: '🎯', label: 'Brand Strategy', color: 'from-red-500 to-red-600' },
   naming: { icon: '✏️', label: 'Brand Naming', color: 'from-orange-500 to-orange-600' },
-  design_agent: { icon: '🎨', label: 'Design Direction', color: 'from-yellow-500 to-yellow-600' },
-  logo_generator: { icon: '🖼️', label: 'Logo Output', color: 'from-green-500 to-green-600' },
+  visual_identity_agent: { icon: '🎨', label: 'Visual Identity Direction', color: 'from-green-500 to-cyan-600' },
   content_agent: { icon: '📝', label: 'Content', color: 'from-teal-500 to-teal-600' },
   guidelines_agent: { icon: '📋', label: 'Guidelines', color: 'from-cyan-500 to-cyan-600' },
   export_agent: { icon: '📦', label: 'Export', color: 'from-indigo-500 to-indigo-600' },
@@ -29,6 +28,8 @@ export default function Dashboard({ project, onBack }) {
   const [runningAll, setRunningAll] = useState(false);
   const [error, setError] = useState('');
   const [expandedAgent, setExpandedAgent] = useState(null);
+  const [activeAgentIndex, setActiveAgentIndex] = useState(0);
+  const [autoFollowLatest, setAutoFollowLatest] = useState(true);
 
   const fetchState = useCallback(async () => {
     try {
@@ -44,9 +45,25 @@ export default function Dashboard({ project, onBack }) {
     fetchState();
   }, [fetchState]);
 
+  const completedAgents = AGENT_ORDER.filter((agentName) => agentOutputs[agentName]);
+
+  useEffect(() => {
+    if (!completedAgents.length) {
+      setActiveAgentIndex(0);
+      return;
+    }
+
+    setActiveAgentIndex((currentIndex) => {
+      const maxIndex = completedAgents.length - 1;
+      if (autoFollowLatest) return maxIndex;
+      return Math.min(currentIndex, maxIndex);
+    });
+  }, [completedAgents.length, autoFollowLatest]);
+
   const handleNextStep = async () => {
     setLoading(true);
     setError('');
+    setAutoFollowLatest(true);
     try {
       const res = await runNextStep(project.id);
       setStatus(res.data.status);
@@ -61,6 +78,7 @@ export default function Dashboard({ project, onBack }) {
   const handleRunAll = async () => {
     setRunningAll(true);
     setError('');
+    setAutoFollowLatest(true);
     try {
       const res = await runFullWorkflow(project.id);
       setStatus(res.data.status);
@@ -76,35 +94,48 @@ export default function Dashboard({ project, onBack }) {
     try {
       setError('');
       await regenerate(project.id, agentName, feedback);
+      setAutoFollowLatest(false);
       await fetchState();
     } catch (err) {
       setError(err.response?.data?.detail || 'Regeneration failed');
     }
   };
 
-  const completedAgents = Object.keys(agentOutputs);
   const progress = (completedAgents.length / AGENT_ORDER.length) * 100;
   const isComplete = status === 'completed';
+  const activeAgentName = completedAgents[activeAgentIndex] || null;
+  const activeOutput = activeAgentName ? agentOutputs[activeAgentName] : null;
+  const activeStepIndex = activeAgentName ? AGENT_ORDER.indexOf(activeAgentName) + 1 : 0;
+
+  const goPrevious = () => {
+    setAutoFollowLatest(false);
+    setActiveAgentIndex((index) => Math.max(index - 1, 0));
+  };
+
+  const goNext = () => {
+    setAutoFollowLatest(false);
+    setActiveAgentIndex((index) => Math.min(index + 1, Math.max(completedAgents.length - 1, 0)));
+  };
 
   return (
-    <div className="max-w-7xl mx-auto px-6 py-12 space-y-12 min-h-screen">
+    <div className="max-w-7xl mx-auto px-6 py-12 space-y-10 min-h-screen relative z-10">
       {/* Top Navigation & Status */}
       <div className="flex items-center justify-between animate-fade-in">
         <button 
           onClick={onBack} 
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 text-white/80 hover:text-white transition-all"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-cyan-400/10 hover:border-cyan-400/25 text-white/80 hover:text-white transition-all"
         >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
           </svg>
           Back to Home
         </button>
-        <span className={`px-4 py-2 rounded-full font-semibold text-sm ${
+        <span className={`px-4 py-2 rounded-full font-semibold text-sm backdrop-blur ${
           isComplete 
-            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' 
+            ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/30' 
             : status === 'running' 
-            ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' 
-            : 'bg-white/10 text-white/60 border border-white/10'
+            ? 'bg-amber-500/15 text-amber-300 border border-amber-400/30' 
+            : 'bg-slate-800/70 text-white/60 border border-white/10'
         }`}>
           {status.charAt(0).toUpperCase() + status.slice(1)}
         </span>
@@ -112,10 +143,14 @@ export default function Dashboard({ project, onBack }) {
 
       {/* Project Info Card */}
       <div className="relative group animate-slide-up">
-        <div className="absolute -inset-0.5 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-2xl blur opacity-30 group-hover:opacity-50 transition duration-500" />
-        <div className="relative bg-slate-950/80 backdrop-blur-xl rounded-2xl p-8 space-y-8 border border-white/10">
+        <div className="absolute -inset-0.5 bg-gradient-to-r from-blue-700 via-cyan-500 to-indigo-700 rounded-2xl blur opacity-35 group-hover:opacity-55 transition duration-500" />
+        <div className="relative bg-slate-950/90 backdrop-blur-xl rounded-2xl p-8 space-y-8 border border-cyan-500/10 shadow-2xl shadow-blue-950/40">
           <div>
-            <h1 className="text-3xl font-black bg-gradient-to-r from-blue-400 to-cyan-400 bg-clip-text text-transparent mb-3 uppercase tracking-tight">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-400/20 text-cyan-200 text-[11px] uppercase tracking-[0.2em] font-bold mb-4">
+              <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
+              Workflow Viewer
+            </div>
+            <h1 className="text-3xl font-black bg-gradient-to-r from-cyan-300 via-blue-400 to-indigo-300 bg-clip-text text-transparent mb-3 uppercase tracking-tight">
               Brand Identity Project
             </h1>
             <p className="text-xl text-white/70 leading-relaxed font-medium">{project.idea}</p>
@@ -132,9 +167,9 @@ export default function Dashboard({ project, onBack }) {
               <span className="text-sm font-bold text-white/50 uppercase tracking-widest">Pipeline Status</span>
               <span className="text-2xl font-black text-white">{Math.round(progress)}%</span>
             </div>
-            <div className="relative h-4 bg-white/5 rounded-full overflow-hidden border border-white/10 p-0.5">
+            <div className="relative h-4 bg-slate-800/80 rounded-full overflow-hidden border border-cyan-500/10 p-0.5">
               <div 
-                className="h-full bg-gradient-to-r from-blue-600 via-blue-400 to-cyan-400 rounded-full transition-all duration-1000 cubic-bezier(0.4, 0, 0.2, 1)" 
+                className="h-full bg-gradient-to-r from-blue-600 via-cyan-400 to-indigo-400 rounded-full transition-all duration-1000 cubic-bezier(0.4, 0, 0.2, 1)" 
                 style={{ width: `${progress}%` }} 
               />
             </div>
@@ -145,13 +180,41 @@ export default function Dashboard({ project, onBack }) {
             </div>
           </div>
 
+          {activeAgentName && (
+            <div className="rounded-2xl border border-cyan-500/10 bg-slate-900/70 p-5 flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <div className="text-[10px] font-black uppercase tracking-[0.22em] text-cyan-300/70 mb-2">Current Agent</div>
+                <div className="text-2xl font-black text-white">{STEP_LABELS[activeAgentName]?.label || activeAgentName}</div>
+                <div className="text-sm text-white/45 mt-1">
+                  Page {activeAgentIndex + 1} of {completedAgents.length} • Step {activeStepIndex} of {AGENT_ORDER.length}
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  onClick={goPrevious}
+                  disabled={activeAgentIndex <= 0}
+                  className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white/70 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                >
+                  ← Back
+                </button>
+                <button
+                  onClick={goNext}
+                  disabled={activeAgentIndex >= completedAgents.length - 1}
+                  className="px-4 py-2 rounded-xl bg-blue-600/20 hover:bg-blue-500/20 border border-cyan-400/20 text-cyan-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                >
+                  Next →
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Controls */}
           {!isComplete && (
             <div className="flex flex-wrap gap-4 pt-4 border-t border-white/5">
               <button 
                 onClick={handleNextStep} 
                 disabled={loading || runningAll} 
-                className="flex-1 min-w-[180px] flex items-center justify-center gap-3 px-8 py-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-blue-500/20 active:scale-95"
+                className="flex-1 min-w-[180px] flex items-center justify-center gap-3 px-8 py-4 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 text-white font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-blue-500/20 active:scale-95"
               >
                 {loading ? (
                   <>
@@ -168,7 +231,7 @@ export default function Dashboard({ project, onBack }) {
               <button 
                 onClick={handleRunAll} 
                 disabled={loading || runningAll} 
-                className="flex-1 min-w-[180px] flex items-center justify-center gap-3 px-8 py-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 text-white font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed active:scale-95"
+                className="flex-1 min-w-[180px] flex items-center justify-center gap-3 px-8 py-4 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-cyan-500/10 hover:border-cyan-400/20 text-white font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed active:scale-95"
               >
                 {runningAll ? (
                   <>
@@ -217,8 +280,15 @@ export default function Dashboard({ project, onBack }) {
           agents={AGENT_ORDER} 
           labels={STEP_LABELS} 
           completed={completedAgents} 
-          expandedAgent={expandedAgent} 
-          onExpandAgent={setExpandedAgent} 
+          expandedAgent={expandedAgent || activeAgentName} 
+          onExpandAgent={(agentName) => {
+            setAutoFollowLatest(false);
+            setExpandedAgent(agentName);
+            const nextIndex = completedAgents.indexOf(agentName);
+            if (nextIndex >= 0) {
+              setActiveAgentIndex(nextIndex);
+            }
+          }} 
         />
       </div>
 
@@ -237,28 +307,60 @@ export default function Dashboard({ project, onBack }) {
           </div>
         ) : (
           <div className="grid gap-8">
-            {AGENT_ORDER.map((agentName) => {
-              const output = agentOutputs[agentName];
-              if (!output) return null;
-
-              return (
-                <div key={agentName} className="space-y-6 animate-slide-up">
-                  <AgentCard 
-                    agentName={agentName} 
-                    output={output} 
-                    onRegenerate={handleRegenerate}
-                    isExpanded={expandedAgent === agentName}
-                    onToggle={() => setExpandedAgent(expandedAgent === agentName ? null : agentName)}
-                  />
-                  {/* Logo Variations Viewer */}
-                  {agentName === 'logo_generator' && output.output_json && (
-                    <div className="animate-fade-in">
-                      <LogoViewer logoData={output.output_json} onRegenerate={handleRegenerate} />
-                    </div>
-                  )}
+            {activeAgentName && activeOutput ? (
+              <div className="space-y-6 animate-slide-up">
+                <div className="flex items-center justify-between gap-4 rounded-2xl border border-cyan-500/10 bg-slate-900/70 px-5 py-4">
+                  <div>
+                    <div className="text-[10px] font-black uppercase tracking-[0.22em] text-cyan-300/70">Viewing</div>
+                    <div className="text-lg font-bold text-white">{STEP_LABELS[activeAgentName]?.label || activeAgentName}</div>
+                  </div>
+                  <div className="text-sm text-white/45">
+                    Output {activeAgentIndex + 1} / {completedAgents.length}
+                  </div>
                 </div>
-              );
-            })}
+
+                {activeAgentName === 'visual_identity_agent' && activeOutput.output_json ? (
+                  <>
+                    <div className="animate-fade-in">
+                      <LogoViewer logoData={activeOutput.output_json} onRegenerate={handleRegenerate} />
+                    </div>
+
+                    <AgentCard
+                      agentName={activeAgentName}
+                      output={activeOutput}
+                      onRegenerate={handleRegenerate}
+                      isExpanded={true}
+                      onToggle={() => {}}
+                    />
+                  </>
+                ) : (
+                  <AgentCard 
+                    agentName={activeAgentName} 
+                    output={activeOutput} 
+                    onRegenerate={handleRegenerate}
+                    isExpanded={expandedAgent === activeAgentName}
+                    onToggle={() => setExpandedAgent(expandedAgent === activeAgentName ? null : activeAgentName)}
+                  />
+                )}
+
+                <div className="flex flex-wrap gap-3 justify-between pt-2">
+                  <button
+                    onClick={goPrevious}
+                    disabled={activeAgentIndex <= 0}
+                    className="px-5 py-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white/80 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                  >
+                    ← Previous Page
+                  </button>
+                  <button
+                    onClick={goNext}
+                    disabled={activeAgentIndex >= completedAgents.length - 1}
+                    className="px-5 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 text-white font-semibold disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                  >
+                    Next Page →
+                  </button>
+                </div>
+              </div>
+            ) : null}
           </div>
         )}
       </div>
@@ -282,7 +384,7 @@ export default function Dashboard({ project, onBack }) {
             <div className="flex justify-center gap-4 flex-wrap pt-4">
               {agentOutputs.export_agent?.output_json?.pdf_path && (
                 <a 
-                  href={`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}/exports/${agentOutputs.export_agent.output_json.pdf_path.split('/').pop()}`} 
+                  href={`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}${agentOutputs.export_agent.output_json.pdf_download_url || `/exports/${agentOutputs.export_agent.output_json.pdf_path.split('/').pop()}`}`} 
                   target="_blank" 
                   rel="noopener noreferrer" 
                   className="group flex items-center gap-4 px-10 py-5 rounded-2xl bg-white text-slate-950 font-black transition-all hover:scale-105 active:scale-95 shadow-xl shadow-white/10"
@@ -296,7 +398,7 @@ export default function Dashboard({ project, onBack }) {
               )}
               {agentOutputs.export_agent?.output_json?.docx_path && (
                 <a 
-                  href={`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}/exports/${agentOutputs.export_agent.output_json.docx_path.split('/').pop()}`} 
+                  href={`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}${agentOutputs.export_agent.output_json.docx_download_url || `/exports/${agentOutputs.export_agent.output_json.docx_path.split('/').pop()}`}`} 
                   target="_blank" 
                   rel="noopener noreferrer" 
                   className="group flex items-center gap-4 px-10 py-5 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/20 text-white font-black transition-all hover:scale-105 active:scale-95"

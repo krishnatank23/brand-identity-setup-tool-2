@@ -22,8 +22,7 @@ from app.agents import (
     competitor_analysis,
     brand_strategy,
     naming,
-    design_agent,
-    logo_generator,
+    visual_identity_agent,
     content_agent,
     guidelines_agent,
     export_agent,
@@ -37,11 +36,10 @@ AGENT_SEQUENCE = [
     "competitor_analysis",  # 2  ─┘
     "brand_strategy",       # 3
     "naming",               # 4
-    "design_agent",         # 5
-    "logo_generator",       # 6
-    "content_agent",        # 7
-    "guidelines_agent",     # 8
-    "export_agent",         # 9
+    "visual_identity_agent",# 5
+    "content_agent",        # 6
+    "guidelines_agent",     # 7
+    "export_agent",         # 8
 ]
 
 
@@ -108,7 +106,37 @@ async def run_step(
         mr_task = market_research.run(state.idea_discovery)
         ca_task = competitor_analysis.run(state.idea_discovery)
 
-        mr_result, ca_result = await asyncio.gather(mr_task, ca_task)
+        mr_result, ca_result = await asyncio.gather(mr_task, ca_task, return_exceptions=True)
+
+        if isinstance(mr_result, Exception):
+            mr_result = AgentResult(
+                data={
+                    "market_size": "Temporarily unavailable",
+                    "market_trends": ["Analysis pending"],
+                    "target_demographics": {
+                        "primary_segment": "General audience",
+                        "psychographics": ["Data pending"],
+                        "behavior_patterns": ["Data pending"],
+                    },
+                    "market_gaps": ["Detailed market gaps unavailable due to temporary processing issue"],
+                    "growth_drivers": ["Data refresh required"],
+                    "key_sources": [],
+                },
+                explanation="Market research fallback generated because the analysis service was temporarily unavailable.",
+            )
+
+        if isinstance(ca_result, Exception):
+            ca_result = AgentResult(
+                data={
+                    "direct_competitors": [],
+                    "indirect_competitors": [],
+                    "competitive_advantages": ["Positioning pending refreshed competitor scan"],
+                    "market_positioning_gaps": ["Detailed competitor gaps unavailable due to temporary processing issue"],
+                    "recommended_positioning": "Use a differentiated value proposition while competitor scan is retried.",
+                    "threat_level": "medium",
+                },
+                explanation="Competitor analysis fallback generated because the analysis service was temporarily unavailable.",
+            )
 
         state.market_research = mr_result.data
         state.competitor_analysis = ca_result.data
@@ -132,43 +160,43 @@ async def run_step(
         state.naming = result.data
         await _save_agent_output(db, project.id, "naming", result)
 
-    # ── Step 5: Design Intelligence ──────────────────────────────────
+    # ── Step 5: Unified Visual Identity (Design + Logo Direction + Links) ──
     elif step == 5:
-        result = await design_agent.run(state.brand_strategy, state.naming)
-        state.design_agent = result.data
-        await _save_agent_output(db, project.id, "design_agent", result)
+        result = await visual_identity_agent.run(
+            state.idea_discovery,
+            state.market_research,
+            state.competitor_analysis,
+            state.brand_strategy,
+            state.naming,
+        )
+        state.visual_identity_agent = result.data
+        await _save_agent_output(db, project.id, "visual_identity_agent", result)
 
-    # ── Step 6: Logo Generation ──────────────────────────────────────
+    # ── Step 6: Brand Content ────────────────────────────────────────
     elif step == 6:
-        result = await logo_generator.run(state.naming, state.design_agent)
-        state.logo_generator = result.data
-        await _save_agent_output(db, project.id, "logo_generator", result)
-
-    # ── Step 7: Brand Content ────────────────────────────────────────
-    elif step == 7:
         result = await content_agent.run(
-            state.brand_strategy, state.naming, state.design_agent
+            state.brand_strategy, state.naming, state.visual_identity_agent
         )
         state.content_agent = result.data
         await _save_agent_output(db, project.id, "content_agent", result)
 
-    # ── Step 8: Brand Guidelines ─────────────────────────────────────
-    elif step == 8:
+    # ── Step 7: Brand Guidelines ─────────────────────────────────────
+    elif step == 7:
         result = await guidelines_agent.run(
-            state.brand_strategy, state.naming, state.design_agent, state.content_agent
+            state.brand_strategy, state.naming, state.visual_identity_agent, state.content_agent
         )
         state.guidelines_agent = result.data
         await _save_agent_output(db, project.id, "guidelines_agent", result)
 
-    # ── Step 9: Export ───────────────────────────────────────────────
-    elif step == 9:
+    # ── Step 8: Export ───────────────────────────────────────────────
+    elif step == 8:
         brand_data = {
             "idea_discovery": state.idea_discovery,
             "market_research": state.market_research,
             "competitor_analysis": state.competitor_analysis,
             "brand_strategy": state.brand_strategy,
             "naming": state.naming,
-            "design_agent": state.design_agent,
+            "visual_identity_agent": state.visual_identity_agent,
             "content_agent": state.content_agent,
             "guidelines_agent": state.guidelines_agent,
         }
@@ -185,8 +213,13 @@ async def run_step(
         db.add(kit)
 
     # Update project step
-    project.current_step = step + 1
-    if step >= 9:
+    # Keep the stored value aligned with the next actual step.
+    # The only non-linear transition is the parallel step 1+2, which should jump to step 3.
+    if step == 1:
+        project.current_step = 3
+    else:
+        project.current_step = step + 1
+    if step >= 8:
         project.status = "completed"
     else:
         project.status = "running"
@@ -201,7 +234,9 @@ async def build_state_from_db(db: AsyncSession, project: Project) -> WorkflowSta
 
     for agent_name in AGENT_SEQUENCE:
         data = await _get_latest_output(db, project.id, agent_name)
-        if data:
+        # Keep intentionally empty dict outputs (e.g. fallback "{}") so later steps
+        # don't receive None and crash on `.get(...)` calls.
+        if data is not None:
             setattr(state, agent_name, data)
 
     return state
@@ -213,13 +248,26 @@ async def run_full_workflow(db: AsyncSession, project: Project) -> WorkflowState
     project.status = "running"
     await db.flush()
 
-    # Steps: 0 → 1(parallel 1+2) → 3 → 4 → 5 → 6 → 7 → 8 → 9
-    ordered_steps = [0, 1, 3, 4, 5, 6, 7, 8, 9]
+    # Steps: 0 → 1(parallel 1+2) → 3 → 4 → 5 → 6 → 7 → 8
+    ordered_steps = [0, 1, 3, 4, 5, 6, 7, 8]
     for step in ordered_steps:
         state = await run_step(db, project, step, state)
 
     await db.commit()
     return state
+
+
+def _next_step_from_progress(current_step: int) -> int | None:
+    """Map stored progress to the next actual workflow step."""
+    if current_step <= 0:
+        return 0
+    if current_step == 1:
+        return 1
+    if current_step == 2:
+        return 3
+    if current_step >= len(AGENT_SEQUENCE):
+        return None
+    return current_step
 
 
 async def regenerate_agents(
@@ -231,8 +279,7 @@ async def regenerate_agents(
     state = await build_state_from_db(db, project)
 
     current_outputs = {
-        "design_agent": state.design_agent,
-        "logo_generator": state.logo_generator,
+        "visual_identity_agent": state.visual_identity_agent,
         "content_agent": state.content_agent,
     }
 
@@ -248,17 +295,20 @@ async def regenerate_agents(
     for agent_name in agents_to_regen:
         mod = modifications.get(agent_name, feedback_text)
 
-        if agent_name == "design_agent":
-            result = await design_agent.run(state.brand_strategy, state.naming, feedback=mod)
-            state.design_agent = result.data
-
-        elif agent_name == "logo_generator":
-            result = await logo_generator.run(state.naming, state.design_agent, feedback=mod)
-            state.logo_generator = result.data
+        if agent_name == "visual_identity_agent":
+            result = await visual_identity_agent.run(
+                state.idea_discovery,
+                state.market_research,
+                state.competitor_analysis,
+                state.brand_strategy,
+                state.naming,
+                feedback=mod,
+            )
+            state.visual_identity_agent = result.data
 
         elif agent_name == "content_agent":
             result = await content_agent.run(
-                state.brand_strategy, state.naming, state.design_agent, feedback=mod
+                state.brand_strategy, state.naming, state.visual_identity_agent, feedback=mod
             )
             state.content_agent = result.data
 

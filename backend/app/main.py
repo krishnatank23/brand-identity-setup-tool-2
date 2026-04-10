@@ -3,6 +3,7 @@ FastAPI Application Entry Point
 AI Brand Identity Builder Platform
 """
 import os
+from pathlib import Path
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -14,7 +15,8 @@ from app.db.database import init_db
 from app.api.brand import router as brand_router
 from app.api.regenerate import router as regenerate_router
 
-load_dotenv()
+BACKEND_ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(BACKEND_ROOT / ".env")
 
 
 @asynccontextmanager
@@ -22,8 +24,8 @@ async def lifespan(app: FastAPI):
     """Startup: create DB tables. Shutdown: cleanup."""
     await init_db()
     # Ensure export dirs exist
-    os.makedirs("exports", exist_ok=True)
-    os.makedirs("generated_logos", exist_ok=True)
+    os.makedirs(BACKEND_ROOT / "exports", exist_ok=True)
+    os.makedirs(BACKEND_ROOT / "generated_logos", exist_ok=True)
     yield
 
 
@@ -52,8 +54,8 @@ app.add_middleware(
 )
 
 # Mount static file dirs for exports and logos
-app.mount("/exports", StaticFiles(directory="exports"), name="exports")
-app.mount("/logos", StaticFiles(directory="generated_logos"), name="logos")
+app.mount("/exports", StaticFiles(directory=BACKEND_ROOT / "exports"), name="exports")
+app.mount("/logos", StaticFiles(directory=BACKEND_ROOT / "generated_logos"), name="logos")
 
 # Register API routers
 app.include_router(brand_router)
@@ -72,3 +74,9 @@ async def root():
 @app.get("/health")
 async def health():
     return {"status": "healthy"}
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run("app.main:app", host="127.0.0.1", port=int(os.getenv("PORT", "8000")), reload=True)

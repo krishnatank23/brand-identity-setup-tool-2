@@ -20,13 +20,13 @@ async def regenerate(
     Regenerate specific brand elements based on user feedback.
 
     The Feedback Agent analyzes the feedback and decides which agent(s) to re-run.
-    Supports regeneration of: design_agent, logo_generator, content_agent.
+    Supports regeneration of: visual_identity_agent, content_agent.
     """
     project = await db.get(Project, payload.project_id)
     if not project:
         raise HTTPException(404, "Project not found")
 
-    if project.status != "completed" and project.current_step < 8:
+    if project.status != "completed" and project.current_step < 7:
         raise HTTPException(
             400,
             "Project must have completed at least through the content stage before regeneration.",

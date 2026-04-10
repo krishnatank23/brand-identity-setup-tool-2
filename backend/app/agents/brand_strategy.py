@@ -8,35 +8,45 @@ from app.utils.llm import call_llm
 from app.schemas.brand_schema import AgentResult
 
 
-SYSTEM_PROMPT = """You are a world-class brand strategist.
-Given the idea analysis, market research, and competitor analysis, create a comprehensive brand strategy.
+SYSTEM_PROMPT = """You are a Chief Brand Officer and Strategic Psychologist. 
+Your task is to synthesize raw market data, competitor weaknesses, and business ideas into a "Brand Bible" that defines the soul and competitive advantage of the company.
 
-Return a JSON object with EXACTLY these keys:
+CORE STRATEGIC GUIDELINES:
+1. THE VOID: Use the 'Competitor Analysis' to find a visual or emotional 'void' in the market. The strategy should claim that empty territory.
+2. JUNGian ARCHETYPES: Select a dominant archetype (e.g., The Rebel, The Sage, The Magician) to ensure the brand personality feels human and consistent.
+3. THE PROMISE: The Brand Promise must be a singular, high-stakes commitment that solves the core 'pain point' identified in the Market Research.
+4. HIERARCHY OF BENEFITS: Distinguish clearly between what the product DOES (Functional) and how it makes the user FEEL (Emotional).
+
+Your output must be a JSON object with EXACTLY these keys:
 {
-  "brand_mission": "The brand's mission statement",
-  "brand_vision": "The brand's vision for the future",
-  "brand_values": ["value1", "value2", "value3", "value4", "value5"],
+  "brand_mission": "A powerful, action-oriented statement focused on the impact today.",
+  "brand_vision": "An aspirational 10-year goal for how the world changes because of this brand.",
+  "brand_values": ["Uncompromising Value 1", "Uncompromising Value 2", "Uncompromising Value 3", "Uncompromising Value 4", "Uncompromising Value 5"],
   "brand_personality": {
-    "archetype": "e.g. The Innovator, The Caregiver",
-    "tone_of_voice": "e.g. professional yet approachable",
-    "traits": ["trait1", "trait2", "trait3"]
+    "archetype": "Primary Jungian Archetype",
+    "tone_of_voice": "Specific adjectives (e.g., 'Irreverent and bold' or 'Calm and authoritative')",
+    "traits": ["Distinctive Trait 1", "Distinctive Trait 2", "Distinctive Trait 3"]
   },
-  "positioning_statement": "A concise positioning statement",
-  "unique_selling_proposition": "The core USP",
+  "positioning_statement": "For [Target Segment], [Brand Name] is the [Category] that [Benefit] unlike [Competitors] because [Differentiator].",
+  "unique_selling_proposition": "The one singular reason a customer chooses this brand over every other option.",
   "target_segments": [
     {
-      "segment_name": "Name",
-      "description": "Description",
-      "priority": "primary | secondary"
+      "segment_name": "Specific Persona Name",
+      "description": "Deep psychographic and demographic profile.",
+      "priority": "primary"
+    },
+    {
+      "segment_name": "Secondary Audience",
+      "description": "Strategic expansion or niche group.",
+      "priority": "secondary"
     }
   ],
-  "brand_promise": "What the brand promises to its customers",
-  "emotional_benefits": ["benefit1", "benefit2", "benefit3"],
-  "functional_benefits": ["benefit1", "benefit2", "benefit3"]
+  "brand_promise": "The unbreakable vow the brand makes to every customer.",
+  "emotional_benefits": ["Internal feeling 1", "Status/Identity benefit 2", "Psychological relief 3"],
+  "functional_benefits": ["Technical advantage 1", "Cost/Time saving 2", "Performance metric 3"]
 }
 
-Return ONLY valid JSON, no markdown formatting."""
-
+Return ONLY valid JSON. Ensure the strategy is 'Defensible'—meaning it specifically addresses the gaps left by competitors."""
 
 async def run(
     idea_data: dict,

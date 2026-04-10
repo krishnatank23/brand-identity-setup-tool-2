@@ -1,9 +1,7 @@
 """
 File export utilities – generate PDF and DOCX brand kits.
 """
-import os
 import json
-from io import BytesIO
 from pathlib import Path
 
 from reportlab.lib.pagesizes import A4
@@ -14,19 +12,29 @@ from reportlab.platypus import (
     SimpleDocTemplate,
     Paragraph,
     Spacer,
-    Table,
-    TableStyle,
-    Image as RLImage,
     PageBreak,
 )
 
 from docx import Document
-from docx.shared import Inches, Pt, RGBColor
+from docx.shared import Pt, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 
 
 EXPORT_DIR = Path("exports")
 EXPORT_DIR.mkdir(exist_ok=True)
+
+
+SECTION_ORDER = [
+    ("idea_discovery", "💡 Idea Discovery"),
+    ("market_research", "📊 Market Research"),
+    ("competitor_analysis", "🔍 Competitor Analysis"),
+    ("brand_strategy", "🎯 Brand Strategy"),
+    ("naming", "✏️ Brand Naming"),
+    ("visual_identity_agent", "🎨 Visual Identity Direction"),
+    ("content_agent", "📝 Brand Content"),
+    ("guidelines_agent", "📋 Brand Guidelines"),
+    ("export_agent", "📦 Export Summary"),
+]
 
 
 # ── PDF Generation ────────────────────────────────────────────────────
@@ -38,6 +46,26 @@ def _add_section(elements: list, title: str, body: str, styles) -> None:
         elements.append(Paragraph(line, styles["BodyText"]))
         elements.append(Spacer(1, 3))
     elements.append(Spacer(1, 12))
+
+
+def _safe_json(value) -> str:
+    return json.dumps(value, indent=2, default=str, ensure_ascii=False)
+
+
+def _build_sections(brand_data: dict) -> list[tuple[str, str]]:
+    sections: list[tuple[str, str]] = []
+    for key, title in SECTION_ORDER:
+        section = brand_data.get(key)
+        if section:
+            sections.append((title, _safe_json(section)))
+
+    extra_keys = [key for key in brand_data.keys() if key not in {name for name, _ in SECTION_ORDER}]
+    for key in extra_keys:
+        section = brand_data.get(key)
+        if section:
+            sections.append((key.replace("_", " ").title(), _safe_json(section)))
+
+    return sections
 
 
 def generate_pdf(project_id: str, brand_data: dict) -> str:
@@ -73,22 +101,8 @@ def generate_pdf(project_id: str, brand_data: dict) -> str:
     elements.append(PageBreak())
 
     # Sections
-    section_map = {
-        "idea_discovery": "💡 Idea Discovery",
-        "market_research": "📊 Market Research",
-        "competitor_analysis": "🔍 Competitor Analysis",
-        "brand_strategy": "🎯 Brand Strategy",
-        "naming": "✏️ Brand Naming",
-        "design_agent": "🎨 Design Direction",
-        "content_agent": "📝 Brand Content",
-        "guidelines_agent": "📋 Brand Guidelines",
-    }
-
-    for key, title in section_map.items():
-        section = brand_data.get(key)
-        if section:
-            body = json.dumps(section, indent=2, default=str)
-            _add_section(elements, title, body, styles)
+    for title, body in _build_sections(brand_data):
+        _add_section(elements, title, body, styles)
 
     doc.build(elements)
     return str(filepath)
@@ -116,24 +130,10 @@ def generate_docx(project_id: str, brand_data: dict) -> str:
 
     doc.add_page_break()
 
-    section_map = {
-        "idea_discovery": "Idea Discovery",
-        "market_research": "Market Research",
-        "competitor_analysis": "Competitor Analysis",
-        "brand_strategy": "Brand Strategy",
-        "naming": "Brand Naming",
-        "design_agent": "Design Direction",
-        "content_agent": "Brand Content",
-        "guidelines_agent": "Brand Guidelines",
-    }
-
-    for key, title_text in section_map.items():
-        section = brand_data.get(key)
-        if section:
-            doc.add_heading(title_text, level=1)
-            content = json.dumps(section, indent=2, default=str)
-            for line in content.split("\n"):
-                doc.add_paragraph(line, style="List Bullet")
+    for title_text, content in _build_sections(brand_data):
+        doc.add_heading(title_text, level=1)
+        for line in content.split("\n"):
+            doc.add_paragraph(line, style="List Bullet")
 
     doc.save(str(filepath))
     return str(filepath)

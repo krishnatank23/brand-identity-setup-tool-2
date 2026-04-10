@@ -7,6 +7,7 @@ const AGENT_META = {
   competitor_analysis: { icon: '🔍', label: 'Competitor Analysis' },
   brand_strategy:      { icon: '🎯', label: 'Brand Strategy' },
   naming:              { icon: '✏️', label: 'Brand Naming' },
+  visual_identity_agent:{ icon: '🎨', label: 'Visual Identity Direction' },
   design_agent:        { icon: '🎨', label: 'Design Direction' },
   logo_generator:      { icon: '🖼️', label: 'Logo Output' },
   content_agent:       { icon: '📝', label: 'Brand Content' },
@@ -14,63 +15,208 @@ const AGENT_META = {
   export_agent:        { icon: '📦', label: 'Export & Download' },
 };
 
-function JsonTree({ data, depth = 0 }) {
-  if (data === null || data === undefined) return <span className="text-white/30">—</span>;
+const HIDDEN_KEYS = ['logo_base64'];
 
-  if (typeof data === 'string') {
-    return <span className="text-emerald-300 break-words">{data}</span>;
-  }
-  if (typeof data === 'number' || typeof data === 'boolean') {
-    return <span className="text-amber-300">{String(data)}</span>;
+function toLabel(value = '') {
+  return String(value)
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
+function isPrimitive(value) {
+  return ['string', 'number', 'boolean'].includes(typeof value);
+}
+
+function looksLikeUrl(value = '') {
+  return /^https?:\/\//i.test(String(value));
+}
+
+function primitiveToText(value) {
+  if (value === null || value === undefined || value === '') return 'N/A';
+  return String(value);
+}
+
+function splitExplanation(explanation = '') {
+  return explanation
+    .split(/(?<=[.!?])\s+/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .slice(0, 6);
+}
+
+function buildHighlights(data = {}) {
+  const entries = Object.entries(data || {}).filter(([key]) => !HIDDEN_KEYS.includes(key));
+  const highlights = [];
+
+  for (const [key, value] of entries) {
+    if (highlights.length >= 6) break;
+
+    if (isPrimitive(value)) {
+      highlights.push({ title: toLabel(key), value: primitiveToText(value) });
+      continue;
+    }
+
+    if (Array.isArray(value) && value.length > 0 && value.every((item) => isPrimitive(item))) {
+      highlights.push({ title: toLabel(key), value: value.slice(0, 3).join(' • ') });
+      continue;
+    }
+
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      const primitiveChild = Object.entries(value).find(([, child]) => isPrimitive(child));
+      if (primitiveChild) {
+        highlights.push({
+          title: `${toLabel(key)} • ${toLabel(primitiveChild[0])}`,
+          value: primitiveToText(primitiveChild[1]),
+        });
+      }
+    }
   }
 
-  if (Array.isArray(data)) {
-    return (
-      <ul className="space-y-1 pl-4 border-l border-white/5">
-        {data.map((item, i) => (
-          <li key={i} className="text-sm">
-            <span className="text-blue-400 mr-2">•</span>
-            <JsonTree data={item} depth={depth + 1} />
-          </li>
+  return highlights;
+}
+
+function TypographySection({ typography }) {
+  if (!typography) return null;
+
+  const items = [
+    { label: 'Heading Font', value: typography.heading_font, url: typography.google_fonts_specimen?.heading || typography.heading_font_url },
+    { label: 'Body Font', value: typography.body_font, url: typography.google_fonts_specimen?.body || typography.body_font_url },
+    { label: 'Accent Font', value: typography.accent_font, url: typography.google_fonts_specimen?.accent || typography.accent_font_url },
+  ].filter((item) => item.value);
+
+  return (
+    <div className="space-y-3">
+      <h4 className="text-[10px] font-black text-white/40 uppercase tracking-[0.2em]">Typography</h4>
+      <div className="grid gap-3 md:grid-cols-3">
+        {items.map((item) => (
+          <a
+            key={item.label}
+            href={item.url || '#'}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded-xl border border-white/10 bg-white/[0.03] p-4 hover:bg-white/[0.06] hover:border-cyan-400/30 transition-all"
+          >
+            <div className="text-[10px] font-black uppercase tracking-[0.18em] text-cyan-200/80 mb-2">{item.label}</div>
+            <div className="text-lg font-semibold text-white leading-tight">{item.value}</div>
+            {typography.font_provider && (
+              <div className="mt-2 text-[11px] text-white/40">{typography.font_provider}</div>
+            )}
+          </a>
         ))}
-      </ul>
+      </div>
+      {typography.font_reason && (
+        <p className="text-sm text-white/50 leading-relaxed">{typography.font_reason}</p>
+      )}
+    </div>
+  );
+}
+
+function PrimitiveValue({ value }) {
+  const text = primitiveToText(value);
+  if (looksLikeUrl(text)) {
+    return (
+      <a
+        href={text}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-cyan-300 hover:text-cyan-200 underline decoration-cyan-500/30 break-all"
+      >
+        {text}
+      </a>
     );
   }
 
-  if (typeof data === 'object') {
+  return <span className="text-white/80 break-words">{text}</span>;
+}
+
+function StructuredValue({ data, depth = 0 }) {
+  if (data === null || data === undefined) {
+    return <span className="text-white/30">N/A</span>;
+  }
+
+  if (isPrimitive(data)) {
+    return <PrimitiveValue value={data} />;
+  }
+
+  if (Array.isArray(data)) {
+    if (data.length === 0) {
+      return <span className="text-white/30">No items</span>;
+    }
+
+    const allPrimitive = data.every((item) => isPrimitive(item));
+    if (allPrimitive) {
+      return (
+        <div className="flex flex-wrap gap-2">
+          {data.map((item, index) => (
+            <span
+              key={index}
+              className="px-3 py-1.5 rounded-full text-xs font-semibold bg-blue-500/10 border border-blue-500/20 text-blue-200"
+            >
+              {primitiveToText(item)}
+            </span>
+          ))}
+        </div>
+      );
+    }
+
     return (
-      <div className={`space-y-2 ${depth > 0 ? 'pl-4 border-l border-white/5' : ''}`}>
-        {Object.entries(data).map(([key, value]) => {
-          if (key === 'logo_base64') return null;
-          return (
-            <div key={key}>
-              <span className="text-blue-400 font-medium text-sm capitalize">
-                {key.replace(/_/g, ' ')}:
-              </span>
-              <div className="ml-2 mt-0.5">
-                <JsonTree data={value} depth={depth + 1} />
-              </div>
-            </div>
-          );
-        })}
+      <div className="space-y-3">
+        {data.map((item, index) => (
+          <div key={index} className="rounded-xl border border-white/10 bg-white/[0.02] p-4">
+            <div className="text-[10px] font-black uppercase tracking-[0.18em] text-white/30 mb-3">Item {index + 1}</div>
+            <StructuredValue data={item} depth={depth + 1} />
+          </div>
+        ))}
       </div>
     );
   }
 
-  return <span>{String(data)}</span>;
+  if (typeof data === 'object') {
+    const entries = Object.entries(data).filter(([key]) => !HIDDEN_KEYS.includes(key));
+    if (!entries.length) {
+      return <span className="text-white/30">No fields</span>;
+    }
+
+    if (depth >= 3) {
+      return (
+        <pre className="text-xs text-white/70 bg-black/30 rounded-lg p-3 overflow-x-auto border border-white/10">
+          {JSON.stringify(data, null, 2)}
+        </pre>
+      );
+    }
+
+    return (
+      <div className="space-y-3">
+        {entries.map(([key, value]) => (
+          <div key={key} className="rounded-xl border border-white/10 bg-white/[0.02] p-4">
+            <div className="text-[10px] font-black uppercase tracking-[0.18em] text-cyan-200/80 mb-2">{toLabel(key)}</div>
+            <StructuredValue data={value} depth={depth + 1} />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  return <span className="text-white/70">{String(data)}</span>;
 }
 
 export default function AgentCard({ agentName, output, onRegenerate, isExpanded, onToggle }) {
   const [showFeedback, setShowFeedback] = useState(false);
   const [feedbackText, setFeedbackText] = useState('');
   const [isRegenerating, setIsRegenerating] = useState(false);
+  const [activeTab, setActiveTab] = useState('structure');
 
   const meta = AGENT_META[agentName] || { icon: '🤖', label: agentName };
-  const canRegenerate = ['design_agent', 'logo_generator', 'content_agent'].includes(agentName);
+  const canRegenerate = ['visual_identity_agent', 'content_agent', 'design_agent', 'logo_generator'].includes(agentName);
 
   if (!output) return null;
 
   const { output_json, explanation, version, created_at } = output;
+  const visibleOutput = Object.fromEntries(
+    Object.entries(output_json || {}).filter(([key]) => !HIDDEN_KEYS.includes(key))
+  );
+  const explanationPoints = splitExplanation(explanation);
+  const highlights = buildHighlights(visibleOutput);
 
   const handleRegenerateClick = async () => {
     if (feedbackText.trim().length < 3) return;
@@ -123,28 +269,89 @@ export default function AgentCard({ agentName, output, onRegenerate, isExpanded,
       {/* Expandable Content */}
       {isExpanded && (
         <div className="border-t border-white/5 animate-fade-in">
-          {/* Explanation */}
-          {explanation && (
-            <div className="px-6 py-4 bg-blue-500/5 border-b border-white/5">
-              <h4 className="text-[10px] font-black text-blue-400 uppercase tracking-[0.2em] mb-2 opacity-50">
-                Strategic Summary
-              </h4>
-              <p className="text-white/70 text-sm leading-relaxed">{explanation}</p>
+          <div className="px-6 pt-5 pb-2">
+            <div className="flex flex-wrap gap-2">
+              {[
+                { key: 'highlights', label: 'Highlights' },
+                { key: 'structure', label: 'Structured View' },
+                { key: 'raw', label: 'Raw JSON' },
+              ].map((tab) => (
+                <button
+                  key={tab.key}
+                  onClick={() => setActiveTab(tab.key)}
+                  className={`px-4 py-2 rounded-full text-[11px] font-black uppercase tracking-[0.16em] transition-all ${
+                    activeTab === tab.key
+                      ? 'bg-blue-500/20 border border-blue-400/40 text-blue-200'
+                      : 'bg-white/5 border border-white/10 text-white/50 hover:text-white/70 hover:bg-white/10'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
-          )}
+          </div>
 
-          {/* Output Data */}
           <div className="px-6 py-4">
-            <h4 className="text-[10px] font-black text-white/40 uppercase tracking-[0.2em] mb-4">
-              Agent Structured Data
-            </h4>
-            <div className="bg-white/[0.02] rounded-2xl p-6 max-h-[500px] overflow-y-auto border border-white/5 shadow-inner">
-              {agentName === 'design_agent' && output_json.color_palette && (
-                <div className="mb-10">
-                   <ColorPalette palette={output_json.color_palette} />
-                </div>
+            <div className="bg-white/[0.02] rounded-2xl p-5 max-h-[540px] overflow-y-auto border border-white/5 shadow-inner space-y-5">
+              {activeTab === 'highlights' && (
+                <>
+                  {explanationPoints.length > 0 && (
+                    <div className="space-y-3">
+                      <h4 className="text-[10px] font-black text-blue-300 uppercase tracking-[0.2em] opacity-70">
+                        Strategic Summary
+                      </h4>
+                      <div className="grid gap-3 md:grid-cols-2">
+                        {explanationPoints.map((point, index) => (
+                          <div key={index} className="rounded-xl border border-blue-500/20 bg-blue-500/5 p-4">
+                            <div className="text-[10px] font-black uppercase tracking-[0.18em] text-blue-300/70 mb-2">Insight {index + 1}</div>
+                            <p className="text-sm text-white/80 leading-relaxed">{point}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="space-y-3">
+                    <h4 className="text-[10px] font-black text-white/40 uppercase tracking-[0.2em]">
+                      Key Output Signals
+                    </h4>
+                    {highlights.length ? (
+                      <div className="grid gap-3 md:grid-cols-2">
+                        {highlights.map((item, index) => (
+                          <div key={`${item.title}-${index}`} className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
+                            <div className="text-[10px] font-black uppercase tracking-[0.18em] text-cyan-200/80 mb-2">{item.title}</div>
+                            <p className="text-sm text-white/80 leading-relaxed">{item.value}</p>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-sm text-white/40">No highlight fields available for this output yet.</p>
+                    )}
+                  </div>
+                </>
               )}
-              <JsonTree data={output_json} />
+
+              {activeTab === 'structure' && (
+                <>
+                  {(agentName === 'visual_identity_agent' || agentName === 'design_agent') && visibleOutput.color_palette && (
+                    <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
+                      <ColorPalette palette={visibleOutput.color_palette} />
+                    </div>
+                  )}
+                  {(agentName === 'visual_identity_agent' || agentName === 'design_agent') && visibleOutput.typography && (
+                    <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
+                      <TypographySection typography={visibleOutput.typography} />
+                    </div>
+                  )}
+                  <StructuredValue data={visibleOutput} />
+                </>
+              )}
+
+              {activeTab === 'raw' && (
+                <pre className="text-xs leading-relaxed text-white/70 bg-black/35 rounded-xl p-4 overflow-x-auto border border-white/10">
+                  {JSON.stringify(visibleOutput, null, 2)}
+                </pre>
+              )}
             </div>
           </div>
 
