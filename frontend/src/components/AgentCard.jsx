@@ -6,7 +6,6 @@ const AGENT_META = {
   market_research:     { icon: '📊', label: 'Market Research' },
   competitor_analysis: { icon: '🔍', label: 'Competitor Analysis' },
   brand_strategy:      { icon: '🎯', label: 'Brand Strategy' },
-  naming:              { icon: '✏️', label: 'Brand Naming' },
   visual_identity_agent:{ icon: '🎨', label: 'Visual Identity Direction' },
   design_agent:        { icon: '🎨', label: 'Design Direction' },
   logo_generator:      { icon: '🖼️', label: 'Logo Output' },

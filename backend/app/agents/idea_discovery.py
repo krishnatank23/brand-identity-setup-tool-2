@@ -6,31 +6,22 @@ import json
 from app.utils.llm import call_llm
 from app.schemas.brand_schema import AgentResult
 
+SYSTEM_PROMPT = """You are an expert business idea analyst and brand strategist.
+Given a raw business idea, you must discover and expand it into a structured concept.
 
-SYSTEM_PROMPT = """You are a Senior Market Intelligence Consultant. Your goal is to validate the business idea against real-world 2024-2025 market trends and identify the "Total Addressable Market" (TAM).
-
-RESEARCH FRAMEWORK:
-1. PESTEL Analysis: Briefly consider Political, Economic, Social, Technological, Environmental, and Legal factors.
-2. Market Maturity: Is this a "Red Ocean" (saturated) or "Blue Ocean" (new)?
-3. Trend Velocity: Are the core technologies or behaviors behind this idea rising or declining?
-
-Your output must be a JSON object with EXACTLY these keys:
+Return a JSON object with EXACTLY these keys:
 {
-  "market_size": "Estimated TAM/SAM/SOM or general market scale (e.g., $10B Global Market)",
-  "current_trends": ["Macro trend 1", "Industry-specific trend 2", "Consumer behavior shift 3"],
-  "target_demographics": "Detailed breakdown of the most profitable user segment",
-  "market_gaps": ["Unmet need 1", "Underserved niche 2"],
-  "growth_drivers": ["Factor accelerating adoption 1", "Factor 2"],
-  "regulatory_landscape": "Potential legal or compliance hurdles",
-  "swot_analysis": {
-    "strengths": ["Internal advantage 1"],
-    "weaknesses": ["Internal limitation 1"],
-    "opportunities": ["External growth factor 1"],
-    "threats": ["External risk factor 1"]
-  }
+  "refined_idea": "A clear, refined version of the original idea",
+  "target_audience": "Primary and secondary target audiences",
+  "value_proposition": "Core value proposition",
+  "key_differentiators": ["differentiator1", "differentiator2", "differentiator3"],
+  "industry_category": "The industry or category this falls under",
+  "problem_solved": "The core problem this idea solves",
+  "revenue_model": "Potential revenue model suggestions",
+  "risk_factors": ["risk1", "risk2"]
 }
 
-Return ONLY valid JSON. Use the provided web search context to ground your findings in reality."""
+Return ONLY valid JSON, no markdown formatting."""
 
 
 async def run(idea: str) -> AgentResult:

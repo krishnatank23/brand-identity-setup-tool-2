@@ -10,38 +10,32 @@ from app.utils.llm import call_llm
 from app.utils.image_search import image_search
 from app.schemas.brand_schema import AgentResult
 
+SYSTEM_PROMPT = """You are an expert brand design strategist and visual identity specialist.
+Given the brand strategy, brand name, and visual trend research, suggest a complete design direction.
 
-SYSTEM_PROMPT = """You are a Senior Art Director and Visual Identity Strategist. Your goal is to translate brand strategy into a cohesive, high-impact visual language.
-
-VISUAL DESIGN PRINCIPLES:
-1. SEMANTIC COLOR THEORY: Choose colors based on the emotional triggers defined in the Brand Strategy. Do not just pick 'nice' colors; pick colors that psychologically align with the Brand Archetype.
-2. ACCESSIBILITY: Ensure high contrast between 'neutral_light' and 'neutral_dark' for readability.
-3. LOGO SYMBOLISM: Describe a logo direction that focuses on 'Silhouette' and 'Scalability'. Suggest specific symbols or metaphors (e.g., 'Abstract geometric bird' or 'Modern serif wordmark').
-4. DESIGN TRENDS: Reference modern movements (e.g., Bento Grid, Neo-Brutalism, Glassmorphism, or Organic Minimalism) that fit the industry context.
-
-Your output must be a JSON object with EXACTLY these keys:
+Return a JSON object with EXACTLY these keys:
 {
-  "design_style": "A specific aesthetic name (e.g., High-Tech Minimalist or Heritage Premium)",
+  "design_style": "e.g. minimalist modern, bold and vibrant, elegant luxury",
   "color_palette": {
-    "primary": {"hex": "#XXXXXX", "name": "Name", "usage": "Hero sections and brand mark"},
-    "secondary": {"hex": "#XXXXXX", "name": "Name", "usage": "Supporting graphics"},
-    "accent": {"hex": "#XXXXXX", "name": "Name", "usage": "High-conversion buttons and highlights"},
-    "neutral_dark": {"hex": "#XXXXXX", "name": "Name", "usage": "Primary typography and depth"},
-    "neutral_light": {"hex": "#XXXXXX", "name": "Name", "usage": "Clean background and negative space"}
+    "primary": {"hex": "#XXXXXX", "name": "Color Name", "usage": "Main brand color"},
+    "secondary": {"hex": "#XXXXXX", "name": "Color Name", "usage": "Supporting color"},
+    "accent": {"hex": "#XXXXXX", "name": "Color Name", "usage": "Call-to-action, highlights"},
+    "neutral_dark": {"hex": "#XXXXXX", "name": "Color Name", "usage": "Text, headings"},
+    "neutral_light": {"hex": "#XXXXXX", "name": "Color Name", "usage": "Backgrounds"}
   },
   "typography": {
-    "heading_font": "Suggested high-impact font",
-    "body_font": "Suggested highly-readable font",
-    "accent_font": "Optional character font"
+    "heading_font": "Font Name (e.g. Montserrat, Playfair Display)",
+    "body_font": "Font Name (e.g. Inter, Open Sans)",
+    "accent_font": "Font Name (optional, for special elements)"
   },
-  "design_trends": ["Relevant trend 1", "Relevant trend 2", "Relevant trend 3"],
-  "mood_keywords": ["Keyword1", "Keyword2", "Keyword3", "Keyword4"],
-  "logo_direction": "Detailed technical brief for a logo designer (concepts, shapes, feeling).",
-  "imagery_style": "Detailed description for photography or AI image generation (e.g., 'Natural lighting, grain, candid, high-end')",
-  "competitor_design_references": ["Visual element to learn from 1", "Visual trap to avoid 2"]
+  "design_trends": ["trend1", "trend2", "trend3"],
+  "mood_keywords": ["keyword1", "keyword2", "keyword3", "keyword4"],
+  "logo_direction": "Description of recommended logo style",
+  "imagery_style": "Description of photography / illustration style",
+  "competitor_design_references": ["reference1", "reference2"]
 }
 
-Return ONLY valid JSON. Ensure 'mood_keywords' are descriptive enough to inform font selection logic."""
+Return ONLY valid JSON, no markdown formatting."""
 
 FREE_FONT_PAIRS = {
     "minimal": {

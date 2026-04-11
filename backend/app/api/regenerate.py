@@ -26,7 +26,7 @@ async def regenerate(
     if not project:
         raise HTTPException(404, "Project not found")
 
-    if project.status != "completed" and project.current_step < 7:
+    if project.status != "completed" and project.current_step < 6:
         raise HTTPException(
             400,
             "Project must have completed at least through the content stage before regeneration.",

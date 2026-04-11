@@ -30,7 +30,7 @@ async def run(project_id: str, brand_data: dict) -> AgentResult:
         f"DOCX saved at: {docx_path}. "
         f"The export includes {len(brand_data)} brand identity sections. "
         f"Both files contain the complete brand identity kit including strategy, "
-        f"naming, design direction, content, and guidelines. "
+        f"visual direction, content, and guidelines. "
         f"Files are ready for download and distribution."
     )
 

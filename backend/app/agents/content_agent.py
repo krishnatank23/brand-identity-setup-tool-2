@@ -8,37 +8,32 @@ from app.utils.llm import call_llm
 from app.schemas.brand_schema import AgentResult
 
 
-SYSTEM_PROMPT = """You are a Senior Brand Copywriter and Narrative Strategist. Your goal is to give the brand a distinct, human "Voice" that turns passive observers into loyal advocates.
+SYSTEM_PROMPT = """You are an expert brand copywriter and content strategist.
+Given the brand strategy, name, and design direction, create compelling brand content.
 
-COPYWRITING PRINCIPLES:
-1. VOICE ALIGNMENT: The copy must strictly mirror the "Tone of Voice" and "Archetype" provided in the Brand Strategy. 
-2. PLATFORM NATIVE: LinkedIn copy should be professional and thought-leading; Instagram copy should be punchy and visual; X (Twitter) copy should be witty and concise.
-3. MESSAGING PILLARS: These are the "Non-negotiables" of the brand. Each pillar must bridge a functional feature to a deep emotional benefit.
-4. THE HOOK: The About Section must start with the problem (The Villain) and position the brand as the solution (The Guide).
-
-Your output must be a JSON object with EXACTLY these keys:
+Return a JSON object with EXACTLY these keys:
 {
-  "elevator_pitch": "A high-impact 30-second pitch following the: 'Problem - Solution - Result' formula.",
-  "about_section": "A compelling 4-5 sentence narrative that focuses on the 'Why' behind the brand.",
-  "mission_statement_extended": "A deep-dive mission statement that outlines the brand's commitment to its community and industry.",
+  "elevator_pitch": "A 2-3 sentence elevator pitch",
+  "about_section": "A 4-5 sentence about section for the website",
+  "mission_statement_extended": "An extended mission statement (3-4 sentences)",
   "social_media_bios": {
-    "twitter": "Hook-driven bio under 280 characters with a touch of brand personality.",
-    "instagram": "Punchy, emoji-enhanced bio under 150 characters with a clear CTA.",
-    "linkedin": "A professional, authority-building bio (2-3 sentences) focused on value and industry impact."
+    "twitter": "280 character max bio",
+    "instagram": "150 character max bio",
+    "linkedin": "Professional bio (2-3 sentences)"
   },
   "key_messaging_pillars": [
     {
       "pillar": "Pillar Name",
-      "headline": "A magnetic headline for this brand value",
-      "description": "How this pillar translates into a better experience for the customer."
+      "headline": "Compelling headline",
+      "description": "Supporting description"
     }
   ],
-  "call_to_action_phrases": ["Urgent CTA", "Value-driven CTA", "Curiosity-driven CTA", "Soft CTA"],
-  "brand_hashtags": ["#uniquebrandtag", "#industrytag", "#communitytag"],
-  "email_signature_tagline": "A clever, one-line sign-off that reinforces the brand promise."
+  "call_to_action_phrases": ["CTA1", "CTA2", "CTA3", "CTA4"],
+  "brand_hashtags": ["#hashtag1", "#hashtag2", "#hashtag3"],
+  "email_signature_tagline": "Tagline for email signatures"
 }
 
-Return ONLY valid JSON. Avoid generic corporate jargon; prioritize clarity, personality, and "The Hook"."""
+Return ONLY valid JSON, no markdown formatting."""
 
 async def run(
     strategy_data: dict,

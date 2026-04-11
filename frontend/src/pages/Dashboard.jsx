@@ -5,7 +5,7 @@ import ProgressTimeline from '../components/ProgressTimeline';
 import { runNextStep, runFullWorkflow, getProject, regenerate } from '../services/api';
 
 const AGENT_ORDER = [
-  'idea_discovery', 'market_research', 'competitor_analysis', 'brand_strategy', 'naming',
+  'idea_discovery', 'market_research', 'competitor_analysis', 'brand_strategy',
   'visual_identity_agent', 'content_agent', 'guidelines_agent', 'export_agent',
 ];
 
@@ -14,7 +14,6 @@ const STEP_LABELS = {
   market_research: { icon: '📊', label: 'Market Research', color: 'from-purple-500 to-purple-600' },
   competitor_analysis: { icon: '🔍', label: 'Competitor Analysis', color: 'from-pink-500 to-pink-600' },
   brand_strategy: { icon: '🎯', label: 'Brand Strategy', color: 'from-red-500 to-red-600' },
-  naming: { icon: '✏️', label: 'Brand Naming', color: 'from-orange-500 to-orange-600' },
   visual_identity_agent: { icon: '🎨', label: 'Visual Identity Direction', color: 'from-green-500 to-cyan-600' },
   content_agent: { icon: '📝', label: 'Content', color: 'from-teal-500 to-teal-600' },
   guidelines_agent: { icon: '📋', label: 'Guidelines', color: 'from-cyan-500 to-cyan-600' },

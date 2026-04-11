@@ -21,7 +21,6 @@ from app.agents import (
     market_research,
     competitor_analysis,
     brand_strategy,
-    naming,
     visual_identity_agent,
     content_agent,
     guidelines_agent,
@@ -35,11 +34,10 @@ AGENT_SEQUENCE = [
     "market_research",      # 1  ─┐ PARALLEL
     "competitor_analysis",  # 2  ─┘
     "brand_strategy",       # 3
-    "naming",               # 4
-    "visual_identity_agent",# 5
-    "content_agent",        # 6
-    "guidelines_agent",     # 7
-    "export_agent",         # 8
+    "visual_identity_agent",# 4
+    "content_agent",        # 5
+    "guidelines_agent",     # 6
+    "export_agent",         # 7
 ]
 
 
@@ -154,48 +152,41 @@ async def run_step(
         state.brand_strategy = result.data
         await _save_agent_output(db, project.id, "brand_strategy", result)
 
-    # ── Step 4: Naming ────────────────────────────────────────────────
+    # ── Step 4: Unified Visual Identity (Design + Logo Direction + Links) ──
     elif step == 4:
-        result = await naming.run(state.brand_strategy)
-        state.naming = result.data
-        await _save_agent_output(db, project.id, "naming", result)
-
-    # ── Step 5: Unified Visual Identity (Design + Logo Direction + Links) ──
-    elif step == 5:
         result = await visual_identity_agent.run(
             state.idea_discovery,
             state.market_research,
             state.competitor_analysis,
             state.brand_strategy,
-            state.naming,
+            {},
         )
         state.visual_identity_agent = result.data
         await _save_agent_output(db, project.id, "visual_identity_agent", result)
 
-    # ── Step 6: Brand Content ────────────────────────────────────────
-    elif step == 6:
+    # ── Step 5: Brand Content ────────────────────────────────────────
+    elif step == 5:
         result = await content_agent.run(
-            state.brand_strategy, state.naming, state.visual_identity_agent
+            state.brand_strategy, {}, state.visual_identity_agent
         )
         state.content_agent = result.data
         await _save_agent_output(db, project.id, "content_agent", result)
 
-    # ── Step 7: Brand Guidelines ─────────────────────────────────────
-    elif step == 7:
+    # ── Step 6: Brand Guidelines ─────────────────────────────────────
+    elif step == 6:
         result = await guidelines_agent.run(
-            state.brand_strategy, state.naming, state.visual_identity_agent, state.content_agent
+            state.brand_strategy, {}, state.visual_identity_agent, state.content_agent
         )
         state.guidelines_agent = result.data
         await _save_agent_output(db, project.id, "guidelines_agent", result)
 
-    # ── Step 8: Export ───────────────────────────────────────────────
-    elif step == 8:
+    # ── Step 7: Export ───────────────────────────────────────────────
+    elif step == 7:
         brand_data = {
             "idea_discovery": state.idea_discovery,
             "market_research": state.market_research,
             "competitor_analysis": state.competitor_analysis,
             "brand_strategy": state.brand_strategy,
-            "naming": state.naming,
             "visual_identity_agent": state.visual_identity_agent,
             "content_agent": state.content_agent,
             "guidelines_agent": state.guidelines_agent,
@@ -219,7 +210,7 @@ async def run_step(
         project.current_step = 3
     else:
         project.current_step = step + 1
-    if step >= 8:
+    if step >= 7:
         project.status = "completed"
     else:
         project.status = "running"
@@ -248,8 +239,8 @@ async def run_full_workflow(db: AsyncSession, project: Project) -> WorkflowState
     project.status = "running"
     await db.flush()
 
-    # Steps: 0 → 1(parallel 1+2) → 3 → 4 → 5 → 6 → 7 → 8
-    ordered_steps = [0, 1, 3, 4, 5, 6, 7, 8]
+    # Steps: 0 → 1(parallel 1+2) → 3 → 4 → 5 → 6 → 7
+    ordered_steps = [0, 1, 3, 4, 5, 6, 7]
     for step in ordered_steps:
         state = await run_step(db, project, step, state)
 
@@ -301,14 +292,14 @@ async def regenerate_agents(
                 state.market_research,
                 state.competitor_analysis,
                 state.brand_strategy,
-                state.naming,
+                {},
                 feedback=mod,
             )
             state.visual_identity_agent = result.data
 
         elif agent_name == "content_agent":
             result = await content_agent.run(
-                state.brand_strategy, state.naming, state.visual_identity_agent, feedback=mod
+                state.brand_strategy, {}, state.visual_identity_agent, feedback=mod
             )
             state.content_agent = result.data
 

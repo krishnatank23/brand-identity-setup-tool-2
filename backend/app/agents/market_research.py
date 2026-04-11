@@ -3,37 +3,26 @@ from app.utils.llm import call_llm
 from app.utils.search import web_search
 from app.schemas.brand_schema import AgentResult
 
-SYSTEM_PROMPT = """You are a Senior Market Intelligence Consultant and Trend Forecaster. 
-Your goal is to synthesize real-time search data into a high-fidelity market landscape, focusing heavily on competitive positioning and emerging cultural shifts.
+SYSTEM_PROMPT = """You are an expert market research analyst.
+Given a refined business idea and web search results, produce a comprehensive market analysis.
 
-ANALYSIS FRAMEWORK:
-1. COMPETITIVE BENCHMARKING: Identify who is winning, who is losing, and why.
-2. TREND VELOCITY: Distinguish between short-term fads and long-term structural shifts (2024-2027).
-3. CONSUMER ANTHROPOLOGY: Why do people care about this idea? What emotional gap does it fill?
-
-Your output must be a JSON object with EXACTLY these keys:
+Return a JSON object with EXACTLY these keys:
 {
-  "market_size": "Detailed estimate with CAGR and global vs. local outlook",
-  "market_trends": ["Emerging Tech Trend", "Consumer Behavior Shift", "Sustainability/Regulatory Trend", "Cultural Movement"],
-  "competitor_landscape": [
-    {
-      "name": "Direct or Indirect Competitor",
-      "strength": "What they do well",
-      "weakness": "Their vulnerability/gap",
-      "market_share_vibe": "Leader, Challenger, or Niche player"
-    }
-  ],
+  "market_size": "Estimated market size and growth rate",
+  "market_trends": ["trend1", "trend2", "trend3", "trend4"],
   "target_demographics": {
-    "primary_segment": "Detailed profile (Age, Income, Values)",
-    "psychographics": ["Interests", "Aspirations", "Pain points"],
-    "behavior_patterns": ["Buying habits", "Digital platforms they frequent"]
+    "age_range": "e.g. 25-45",
+    "income_level": "e.g. middle to high",
+    "interests": ["interest1", "interest2"],
+    "behavior_patterns": ["pattern1", "pattern2"]
   },
-  "market_gaps": ["Specific unmet need 1", "Service friction 2", "The 'White Space' opportunity"],
-  "growth_drivers": ["Short-term catalyst", "Long-term scaling factor"],
-  "key_sources": ["Specific report, news article, or platform used for data"]
+  "market_gaps": ["gap1", "gap2", "gap3"],
+  "entry_barriers": ["barrier1", "barrier2"],
+  "growth_opportunities": ["opportunity1", "opportunity2", "opportunity3"],
+  "key_sources": ["source_title1", "source_title2"]
 }
 
-Return ONLY valid JSON. Prioritize evidence-based insights over generic observations."""
+Return ONLY valid JSON, no markdown formatting."""
 
 async def run(idea_data: dict) -> AgentResult:
     """Execute the Market Research Agent with deep competitor and trend search."""

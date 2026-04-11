@@ -37,8 +37,8 @@ export default function Home({ onProjectCreated }) {
     },
     {
       icon: '✏️',
-      title: 'Naming & Identity',
-      description: 'AI-generated unique brand names and visual direction'
+      title: 'Visual Identity',
+      description: 'AI-generated visual direction with practical brand references'
     },
     {
       icon: '🎨',
@@ -91,7 +91,7 @@ export default function Home({ onProjectCreated }) {
                 </span>
               </h1>
               <p className="text-lg md:text-xl text-white/60 max-w-2xl mx-auto leading-relaxed">
-                Transform your business idea into a complete, professional brand identity with AI-powered strategy, naming, design, and content—all in one platform.
+                Transform your business idea into a complete, professional brand identity with AI-powered strategy, visual direction, and content—all in one platform.
               </p>
             </div>
 
